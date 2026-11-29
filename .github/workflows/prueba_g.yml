@@ -1,9 +1,10 @@
-name: Prueba C2 timeout
+name: Prueba C5 concurrency en el job
 on:
   workflow_dispatch:
 jobs:
   eco:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    concurrency:
+      group: prueba-g
     steps:
       - run: echo ok

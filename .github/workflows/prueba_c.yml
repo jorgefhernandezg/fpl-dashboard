@@ -1,9 +1,7 @@
-name: Prueba C1 concurrency
+name: Prueba C4 concurrency simple
 on:
   workflow_dispatch:
-concurrency:
-  group: prueba-c
-  cancel-in-progress: false
+concurrency: prueba-c
 jobs:
   eco:
     runs-on: ubuntu-latest
