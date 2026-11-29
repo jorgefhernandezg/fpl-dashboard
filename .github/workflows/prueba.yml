@@ -1,8 +1,19 @@
 name: Prueba mínima
 on:
   workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: prueba
+  cancel-in-progress: false
 jobs:
   eco:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - run: echo "ok"
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: echo "${{ github.event.schedule }} ok"
