@@ -1,9 +1,0 @@
-name: Prueba C4 concurrency simple
-on:
-  workflow_dispatch:
-concurrency: prueba-c
-jobs:
-  eco:
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo ok
