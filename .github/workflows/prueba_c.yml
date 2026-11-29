@@ -1,0 +1,12 @@
+name: Prueba C concurrency
+on:
+  workflow_dispatch:
+concurrency:
+  group: prueba-c
+  cancel-in-progress: false
+jobs:
+  eco:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: echo "${{ github.event.schedule }} ok"

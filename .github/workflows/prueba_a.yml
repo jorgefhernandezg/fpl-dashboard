@@ -1,0 +1,10 @@
+name: Prueba A permisos
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  eco:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
