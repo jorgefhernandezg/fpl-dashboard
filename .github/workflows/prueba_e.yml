@@ -1,10 +1,9 @@
-name: Prueba A permisos
+name: Prueba C2 timeout
 on:
   workflow_dispatch:
-permissions:
-  contents: write
 jobs:
   eco:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - run: echo ok

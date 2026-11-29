@@ -1,0 +1,8 @@
+name: Prueba C3 expresion
+on:
+  workflow_dispatch:
+jobs:
+  eco:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ github.event.schedule }} ok"

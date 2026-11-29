@@ -1,4 +1,4 @@
-name: Prueba C concurrency
+name: Prueba C1 concurrency
 on:
   workflow_dispatch:
 concurrency:
@@ -7,6 +7,5 @@ concurrency:
 jobs:
   eco:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     steps:
-      - run: echo "${{ github.event.schedule }} ok"
+      - run: echo ok
