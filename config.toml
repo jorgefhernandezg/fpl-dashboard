@@ -83,6 +83,10 @@ valor_dinero = 0.45                # solo para modo "lineal"
 # cada titular (~0.95), el 1.er suplente de campo entra ~40% de las jornadas, el 2.º ~10% y el portero ~5%.
 # Medido el 24-nov: sube +0.1 a +0.25 los cambios que tocan la banca y no cambia el orden de las opciones.
 valor_banca = true
+# Capitán: puntos esperados − aversion_capitania × riesgo frente al campo de la jornada. Con 1.0, un capitán
+# distinto del favorito del campo necesita ~0.5-1 punto esperado más según el caso (GW12: Groß 4.7 vs Haaland
+# 4.4 -> Haaland, que hizo 9 contra 2; GW13: Tavernier 5.04 vs Haaland 5.04 -> Haaland).
+aversion_capitania = 1.0
 capitania_campo = 0.6              # parte de los dueños del capitán más elegido que lo capitanea
 candidatos_por_posicion = 15       # para evaluar dobles transferencias
 

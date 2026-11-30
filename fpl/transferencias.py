@@ -114,6 +114,27 @@ def _al_menos(ausencias):
     return [float(sum(dp[r:])) for r in range(len(dp))]
 
 
+def elegir_capitan(xp, xi, ids, pos, eo, lam_cap):
+    """Capitán y vice entre los titulares: puntos esperados menos lam_cap × riesgo frente al campo.
+
+    Riesgo de la jornada = desviación típica de (tus puntos − los del campo), con multiplicador 2 para el
+    capitán, 1 para el resto del XI y la propiedad efectiva (eo, ya incluye a quienes lo capitanean) del campo.
+    Con lam_cap = 0 es simplemente el de más puntos esperados."""
+    xp = np.asarray(xp, dtype=float)
+    var = np.array([RAZON_VARIANZA.get(p, 2.5) for p in pos]) * xp.clip(min=0)
+    e = np.array([float(eo.get(i, 0.0)) for i in ids])
+    base = np.zeros(len(ids))
+    base[list(xi)] = 1
+    puntaje = {}
+    for c in xi:
+        m = base.copy()
+        m[c] = 2
+        riesgo = np.sqrt(((m - e) ** 2 * var).sum())
+        puntaje[c] = xp[c] - lam_cap * riesgo
+    orden = sorted(xi, key=lambda c: -puntaje[c])
+    return orden[0], orden[1], puntaje
+
+
 class Evaluador:
     """Valor esperado y riesgo frente al campo de una plantilla, desde la columna `desde` del horizonte.
 

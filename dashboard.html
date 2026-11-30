@@ -720,9 +720,12 @@ function vistaTemporada(D) {
         <p class="small muted" style="margin:0">Error medio: diferencia promedio entre puntos esperados y reales (menor es mejor). Orden: qué tan bien ordenó a los jugadores, de −1 a 1 (mayor es mejor). FPL es su propia proyección oficial.</p>`
       : `<p class="muted" style="margin:0">El modelo guarda su proyección antes de cada deadline. Cuando cierre la GW${D.meta.gw_siguiente} aparecerá aquí la comparación con los puntos reales y con la proyección oficial de FPL.</p>`}
       <h3>Capitanía</h3>
-      ${cap.length ? `<div class="tabla"><table><thead><tr><th>GW</th><th>Tu capitán</th><th class="n">Esperado</th><th class="n">Real</th><th>Sugerido</th><th class="n">Esperado</th><th class="n">Real</th></tr></thead><tbody>
-        ${cap.map(c => `<tr><td>GW${c.gw}</td><td>${esc(nombreJ(D, c.capitan))}</td><td class="n">${f1(c.xp_capitan)}</td><td class="n">${c.real_capitan}</td><td>${esc(nombreJ(D, c.sugerido))}</td><td class="n">${f1(c.xp_sugerido)}</td><td class="n">${c.real_sugerido}</td></tr>`).join("")}
-        </tbody></table></div>` : '<p class="muted" style="margin:0">Se llenará jornada a jornada desde la próxima.</p>'}
+      ${cap.length ? `<div class="tabla"><table><thead><tr><th>GW</th><th>Tu capitán</th><th class="n">Esperado</th><th class="n">Real</th><th>Más puntos esperados</th><th class="n">Esperado</th><th class="n">Real</th><th>Favorito del campo</th><th class="n">Real</th><th class="n">Tú vs campo</th></tr></thead><tbody>
+        ${cap.map(c => { const dif = c.campo ? c.real_capitan - c.real_campo : null;
+          return `<tr><td>GW${c.gw}</td><td>${esc(nombreJ(D, c.capitan))}</td><td class="n">${f1(c.xp_capitan)}</td><td class="n">${c.real_capitan}</td><td>${esc(nombreJ(D, c.sugerido))}</td><td class="n">${f1(c.xp_sugerido)}</td><td class="n">${c.real_sugerido}</td>
+          <td>${c.campo ? esc(nombreJ(D, c.campo)) : "–"}</td><td class="n">${c.campo ? c.real_campo : "–"}</td><td class="n ${dif > 0 ? "pos" : dif < 0 ? "neg" : ""}">${dif == null ? "–" : signo(dif, 0)}</td></tr>`; }).join("")}
+        </tbody></table></div>
+        <p class="small muted" style="margin:0">Tú vs campo: puntos que el brazalete te dio de más o de menos frente a quienes capitanearon al favorito del campo (los puntos de tu capitán menos los del favorito).</p>` : '<p class="muted" style="margin:0">Se llenará jornada a jornada desde la próxima.</p>'}
     </div></div>`;
 }
 

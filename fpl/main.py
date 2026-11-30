@@ -157,10 +157,14 @@ def auditar_capitania(fuente, team_id, reg, t):
         if cap is None or len(pr) == 0:
             continue
         sugerido = int(pr.idxmax())
+        ev = t["eventos"].set_index("id")
+        campo = ev["most_captained"].get(gw) if "most_captained" in ev.columns else None
+        campo = int(campo) if campo is not None and not pd.isna(campo) else None
         filas.append({"gw": int(gw), "capitan": int(cap), "xp_capitan": r2(pr.get(cap, 0)),
                       "real_capitan": int(reales.get((gw, cap), 0)),
                       "sugerido": sugerido, "xp_sugerido": r2(pr.max()),
                       "real_sugerido": int(reales.get((gw, sugerido), 0)),
+                      "campo": campo, "real_campo": int(reales.get((gw, campo), 0)) if campo else None,
                       "chip": p.get("active_chip")})
     return filas
 
@@ -252,7 +256,10 @@ def armar_salida(t, cfg, proy, diag, est, busq, planes, ft, gws, gw_actual, gw_s
     pos = [j.at[i, "pos"] for i in plantilla]
     xi, cap, _ = transferencias.mejor_xi(X.loc[plantilla, gw_sig].values, pos)
     xs = X.loc[plantilla, gw_sig].values
-    vice = max([i for i in xi if i != cap], key=lambda i: xs[i])
+    # Capitán con protección de rank: un jugador muy capitaneado por el campo solo se deja de lado si otro lo
+    # supera por un margen claro (en GW12, Groß 4.7 vs Haaland 4.4 no alcanzaba: Haaland hizo 9 y Groß 2).
+    cap, vice, _ = transferencias.elegir_capitan(xs, xi, plantilla, pos, eo,
+                                                 cfg["decision"].get("aversion_capitania", 0.0))
     banco = sorted([i for i in range(15) if i not in xi], key=lambda i: (pos[i] != "GKP", -xs[i]))
 
     def mov(m):
