@@ -60,6 +60,7 @@ def ejecutar(local=None, salida=None, ahora=None):
     team_id = int(os.environ.get("FPL_TEAM_ID") or cfg["equipo"]["team_id"])
     cfg["equipo"]["team_id"] = team_id
     est = transferencias.estado_equipo(fuente, team_id, t, gw_actual, gw_sig)
+    aplicar_cambios_hechos(est, cfg, t["jugadores"], gw_sig, aj["avisos"])
     ft_cfg = cfg["equipo"]["transferencias_libres"]
     ft = int(ft_cfg) if ft_cfg else est["ft_estimadas"]
     eo = propiedad_efectiva(t, gw_actual, cfg)
@@ -95,6 +96,34 @@ def ejecutar(local=None, salida=None, ahora=None):
     res["meta"]["llamadas_api"] = fuente.llamadas
     escribir(res, salida)
     return res
+
+
+def aplicar_cambios_hechos(est, cfg, jugadores, gw_sig, avisos):
+    """Transferencias que ya hiciste para la próxima jornada, anotadas en config.toml.
+
+    La API pública de FPL no muestra las transferencias de una jornada hasta su deadline; sin esto el modelo
+    seguiría viendo tu plantilla y tus libres de antes. Solo se aplican si la jornada anotada es la próxima
+    y si el cambio todavía no aparece en los datos de FPL."""
+    ch = cfg["equipo"].get("cambios_hechos") or {}
+    if not ch or int(ch.get("gw", -1)) != gw_sig:
+        return
+    j = jugadores.set_index("id")
+    for c in ch.get("cambios", []) or []:
+        if len(c) < 2:
+            avisos.append("Cambio mal escrito en cambios_hechos: %s" % (c,))
+            continue
+        sale, entra = ajustes.resolver(c[0], jugadores, avisos), ajustes.resolver(c[1], jugadores, avisos)
+        if sale is None or entra is None:
+            continue
+        if entra in est["plantilla"] or sale not in est["plantilla"]:
+            continue  # ya aplicado (FPL ya lo muestra) o no corresponde a tu plantilla
+        precio = int(round(float(c[2]) * 10)) if len(c) > 2 else int(j.at[entra, "now_cost"])
+        est["plantilla"][est["plantilla"].index(sale)] = entra
+        est["banco"] += est["venta"].pop(sale, int(j.at[sale, "now_cost"])) - precio
+        est["venta"][entra] = precio
+        est["compra"][entra] = precio
+        est["pendientes"].append({"element_out": int(sale), "element_in": int(entra), "manual": True})
+        est["ft_estimadas"] = max(0, est["ft_estimadas"] - 1)
 
 
 def propiedad_efectiva(t, gw_actual, cfg):
