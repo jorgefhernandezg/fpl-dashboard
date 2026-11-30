@@ -35,12 +35,23 @@ def actualizar_registro(ruta, gw_sig, deadline, ahora, matriz, det, jugadores):
     return reg, True
 
 
+def jornadas_cerradas(t):
+    """Jornadas con puntos definitivos: las que FPL marca como terminadas, o aquellas cuyos partidos ya están
+    todos confirmados (finished, con bonus incluido). FPL tarda a veces un día en marcar la jornada."""
+    ev = t["eventos"]
+    cerradas = set(int(g) for g in ev.loc[ev["finished"] == True, "id"])
+    fx = t["fixtures"].dropna(subset=["event"])
+    por_gw = fx.groupby("event")["finished"].apply(lambda s: bool((s == True).all()))
+    cerradas |= {int(g) for g, ok in por_gw.items() if ok}
+    return cerradas
+
+
 def validar(reg, t, picks_por_gw=None):
     """Error y correlación de rangos por jornada cerrada, del modelo y de ep_next de FPL."""
     if len(reg) == 0:
         return []
     reales = t["jug_gw"].groupby(["gw", "element"])["puntos"].sum().rename("real").reset_index()
-    cerradas = set(t["eventos"].loc[t["eventos"]["finished"] == True, "id"])
+    cerradas = jornadas_cerradas(t)
     m = reg[reg["gw"].isin(cerradas)].merge(reales, on=["gw", "element"], how="left")
     m["real"] = m["real"].fillna(0)
     salida = []

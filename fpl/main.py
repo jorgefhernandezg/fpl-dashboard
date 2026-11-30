@@ -118,8 +118,10 @@ def aplicar_cambios_hechos(est, cfg, jugadores, gw_sig, avisos):
         if entra in est["plantilla"] or sale not in est["plantilla"]:
             continue  # ya aplicado (FPL ya lo muestra) o no corresponde a tu plantilla
         precio = int(round(float(c[2]) * 10)) if len(c) > 2 else int(j.at[entra, "now_cost"])
+        venta_real = int(round(float(c[3]) * 10)) if len(c) > 3 else None
         est["plantilla"][est["plantilla"].index(sale)] = entra
-        est["banco"] += est["venta"].pop(sale, int(j.at[sale, "now_cost"])) - precio
+        venta_modelo = est["venta"].pop(sale, int(j.at[sale, "now_cost"]))
+        est["banco"] += (venta_real if venta_real is not None else venta_modelo) - precio
         est["venta"][entra] = precio
         est["compra"][entra] = precio
         est["pendientes"].append({"element_out": int(sale), "element_in": int(entra), "manual": True})
@@ -141,7 +143,7 @@ def propiedad_efectiva(t, gw_actual, cfg):
 def auditar_capitania(fuente, team_id, reg, t):
     if len(reg) == 0:
         return []
-    cerradas = set(t["eventos"].loc[t["eventos"]["finished"] == True, "id"])
+    cerradas = predicciones.jornadas_cerradas(t)
     reales = t["jug_gw"].groupby(["gw", "element"])["puntos"].sum()
     filas = []
     for gw in sorted(set(reg["gw"]) & cerradas):

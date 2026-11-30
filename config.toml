@@ -5,9 +5,10 @@ team_id = 2436428
 # 0 = estimar desde tu historial. Pon un número si la estimación no coincide con la web de FPL.
 transferencias_libres = 0
 # Transferencias que ya hiciste para la próxima jornada. FPL no las publica hasta el deadline, así que anótalas
-# aquí para que el modelo use tu plantilla y tus libres reales. Formato: ["sale", "entra"] o
-# ["sale", "entra", precio_de_compra]. Se ignoran solas cuando pasa esa jornada.
-cambios_hechos = { gw = 13, cambios = [["Mbeumo", "Wirtz", 7.6]] }
+# aquí para que el modelo use tu plantilla y tus libres reales. Formato: ["sale", "entra"],
+# ["sale", "entra", precio_de_compra] o ["sale", "entra", precio_de_compra, precio_de_venta] (si vendiste antes
+# de un cambio de precio). Se ignoran solas cuando pasa esa jornada.
+cambios_hechos = { gw = 13, cambios = [["Mbeumo", "Wirtz", 7.6, 7.8]] }
 
 [horizonte]
 jornadas = 5            # cuántas jornadas futuras se proyectan
