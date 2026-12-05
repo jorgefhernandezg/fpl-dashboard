@@ -8,7 +8,7 @@ transferencias_libres = 0
 # aquí para que el modelo use tu plantilla y tus libres reales. Formato: ["sale", "entra"],
 # ["sale", "entra", precio_de_compra] o ["sale", "entra", precio_de_compra, precio_de_venta] (si vendiste antes
 # de un cambio de precio). Se ignoran solas cuando pasa esa jornada.
-cambios_hechos = { gw = 13, cambios = [["Mbeumo", "Wirtz", 7.6, 7.8]] }
+cambios_hechos = { gw = 14, cambios = [["E.Le Fée", "Barnes", 6.2, 5.6]] }
 
 [horizonte]
 jornadas = 5            # cuántas jornadas futuras se proyectan
