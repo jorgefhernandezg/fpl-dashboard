@@ -314,9 +314,9 @@ function pintarTablero(D) {
   const m = D.meta, e = m.equipo;
   document.getElementById("equipo").innerHTML = `${esc(e.nombre)} · ${esc(e.manager)} · ${Number(e.puntos || 0).toLocaleString("es-PE")} pts`;
   const dl = new Date(m.deadline);
-  const fmt = new Intl.DateTimeFormat("es-PE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const fmt = new Intl.DateTimeFormat("es-PE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" });
   const gen = new Date(m.generado);
-  document.getElementById("actualizado").textContent = "Datos del " + fmt.format(gen);
+  document.getElementById("actualizado").textContent = "Datos del " + fmt.format(gen) + " (hora de Lima)";
   const faltan = dl - Date.now();
   const edadH = (Date.now() - gen) / 36e5, alDeadlineH = faltan / 36e5;
   let aviso = "";
