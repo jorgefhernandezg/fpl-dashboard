@@ -391,6 +391,9 @@ function vistaResumen(D) {
     return `<div class="paso"><span class="gw">GW${g}</span><span>${textoMov(D, p.mov)} <span class="pos num">${signo(p.mov.hT)} pts</span></span>${cuenta}</div>`;
   };
   let detalle = `<div class="pasos">${paso(p1, gw, ft1, ft2, gw2)}${paso(p2, gw2, ft2, ft3, gw3)}</div>${momentoPill(dec.momento)}`;
+  // Empate técnico: otros cambios simples a menos de 0.1 del recomendado
+  const empates = p1.mov && p1.n === 1 ? (D.tr.simples || []).filter(t => !(String(t.sale) === String(p1.mov.sale) && String(t.entra) === String(p1.mov.entra)) && Math.abs(t.puntaje - p1.mov.puntaje) <= 0.1) : [];
+  if (empates.length) detalle += `<p class="aviso" style="margin:0">Empate técnico: ${empates.slice(0, 3).map(t => textoMov(D, t)).join(" · ")} vale${empates.length > 1 ? "n" : ""} prácticamente lo mismo (diferencia de 0.1 o menos). El modelo no los distingue: decide por lo que no mide, como si una baja es temporal o duradera, el rol del jugador o un cambio de precio inminente.</p>`;
   if (p1.mov) detalle += `<details class="porque" open><summary>Por qué el cambio de la GW${gw}</summary>${explicar(D, p1.mov.sale, p1.mov.entra, p1.mov.hT)}</details>`;
   if (p2.mov) detalle += `<details class="porque"><summary>Por qué el cambio de la GW${gw2}</summary>${explicar(D, p2.mov.sale, p2.mov.entra, p2.mov.hT)}</details>`;
   if (p1.mov) {
@@ -485,6 +488,8 @@ function vistaFichajes(D) {
   const m = D.meta, H = m.horizonte, modo = S.fich.modo, ft = m.equipo.ft, golpes = m.modelo.permitir_golpes;
   const bloqueado = !golpes && (modo === "dobles" ? ft < 2 : ft < 1);
   const lista = (modo === "simples" ? D.tr.simples : D.tr.dobles) || [];
+  const top = lista.length ? lista[0].puntaje : 0;
+  const empata = (t, i) => lista.length > 1 && (i === 0 ? Math.abs(lista[1].puntaje - top) <= 0.1 : Math.abs(t.puntaje - top) <= 0.1);
   const filas = lista.map((t, i) => {
     const sale = [].concat(t.sale), entra = [].concat(t.entra), clave = modo + ":" + sale.join(",") + ">" + entra.join(",");
     const abierto = S.fich.abiertos.has(clave);
@@ -492,7 +497,7 @@ function vistaFichajes(D) {
       <td class="n">${signo(t.h1)}</td><td class="n">${signo(t.h3)}</td><td class="n"><b>${signo(t.hT)}</b></td>
       <td class="n" title="Cambio en tu desviación frente al campo: negativo = más protegido">${signo(t.riesgo)}</td>
       <td class="n">£${f1(t.banco_final / 10)}</td>
-      <td class="n" title="Puntos esperados − ${f2(m.modelo.aversion_riesgo)} × riesgo + ${esc(textoDinero(m))}"><b>${signo(t.puntaje)}</b></td>
+      <td class="n" title="Puntos esperados − ${f2(m.modelo.aversion_riesgo)} × riesgo + ${esc(textoDinero(m))}"><b>${signo(t.puntaje)}</b>${empata(t, i) ? ' <span class="pill neutral" title="A 0.1 o menos del mejor: el modelo no los distingue">Empate</span>' : ""}</td>
       <td>${momentoPill(t.momento, true)}</td>
       <td>${entra.map(e => senales(D.porId.get(e))).join("")}</td>
       <td><button class="porque-btn" data-clave="${esc(clave)}" aria-expanded="${abierto}">${abierto ? "Ocultar" : "Por qué"}</button></td></tr>
