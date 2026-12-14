@@ -68,7 +68,7 @@ umbral_transferencia_libre = 1.5   # ganancia mínima para gastar una libre; tam
 margen_golpe = 1.5                 # además de los 4 puntos del golpe (solo si permitir_golpes = true)
 # Protección de rank: cuánto castigar que tu equipo se separe del campo (riesgo = desviación típica
 # de tus puntos menos los del campo). 0 = solo puntos esperados. 0.25 = 1 punto de riesgo vale 0.25 pts.
-aversion_riesgo = 0.25
+aversion_riesgo = 0.5   # subido de 0.25 el 14-dic: más protección de rank en transferencias marginales
 # Valor del dinero que queda en el banco tras un cambio.
 # "opcion": vale lo que permite comprar. Se busca el mejor cambio que ese dinero vuelve posible y que sin él
 #   no alcanza, y se cuenta factor_opcion_dinero de su ganancia (usarlo exige otra transferencia). Si con más
