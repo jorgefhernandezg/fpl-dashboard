@@ -3,7 +3,8 @@
 Valor proyectado de cada chip:
   Triple capitán -> puntos extra del mejor capitán de tu plantilla
   Bench Boost    -> puntos de tus 4 suplentes
-  Free Hit       -> mejor equipo posible para esa jornada (presupuesto = valor de venta + banco) menos tu XI
+  Free Hit       -> mejor equipo posible para esa jornada (presupuesto = valor de venta + banco) menos tu XI,
+                    ajustado por riesgo frente al campo; el momento se decide como parada óptima (freehit.py)
   Wildcard       -> mejor plantilla para todo el horizonte menos la tuya actual, menos tu plan de transferencias
 
 Lo que se midió en 2025-26 (41 jornadas normales, 9 Wildcards) y decide las reglas:
@@ -17,6 +18,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import Bounds, LinearConstraint, milp
 
+from . import freehit
 from .transferencias import CUPO, MAX_POS, MIN_POS, mejor_xi
 
 NOMBRES = {"3xc": "Triple capitán", "bboost": "Bench Boost", "freehit": "Free Hit", "wildcard": "Wildcard"}
@@ -97,7 +99,9 @@ def _mejor_equipo(X, jug, gws_idx, pesos, presupuesto, bb=None):
     if res.x is None:
         return None, 0.0
     elegidos = [ids[i] for i in range(n) if res.x[i] > 0.5]
-    return elegidos, float(-res.fun)
+    # El término de desempate (0.01 × puntos de los 15) no es valor: se descuenta
+    desempate = 0.01 * float(xp.sum(axis=1)[[i for i in range(n) if res.x[i] > 0.5]].sum())
+    return elegidos, float(-res.fun) - desempate
 
 
 def evaluar(matriz, jugadores, estado, gws, gw_sig, boot, cfg, ganancia_plan=0.0, extra=None):
@@ -130,10 +134,27 @@ def evaluar(matriz, jugadores, estado, gws, gw_sig, boot, cfg, ganancia_plan=0.0
         banca = [i for i in range(15) if i not in xi]
         fila = {"gw": gw, "xi": round(v, 2), "3xc": round(float(M[cap, k]), 2),
                 "capitan": int(plantilla[cap]), "bboost": round(float(M[banca, k].sum()), 2)}
-        if any(v["chip"] == "freehit" for v in vig):
-            _, mejor = _mejor_equipo(Xc, j, [k], [1.0], presupuesto)
-            fila["freehit"] = round(mejor - v, 2)
+        if any(v["chip"] == "freehit" for v in vig) and extra and extra.get("eo") is not None:
+            fh_ids, _ = _mejor_equipo(Xc, j, [k], [1.0], presupuesto)
+            if fh_ids:
+                gfh = freehit.ganancia(matriz, j, plantilla, fh_ids, k, extra["eo"], cfg)
+                fila["freehit"] = round(gfh["ajustada"], 2)
+                fila["freehit_bruta"] = round(gfh["bruta"], 2)
+                fila["freehit_capitan"] = gfh["capitan_fh"]
+                fila["freehit_xi"] = [int(i) for i in fh_ids]
         por_gw.append(fila)
+
+    # Free Hit: parada óptima entre esta jornada y su fecha límite
+    fh_parada = None
+    lim = limites({v["chip"]: v["hasta"] for v in vig})
+    if "freehit" in lim and extra and extra.get("semanas"):
+        ks = [k for k, gw in enumerate(gws) if gw <= lim["freehit"] and "freehit" in por_gw[k]]
+        if ks:
+            gws_fh = [gws[k] for k in ks]
+            fh_parada = freehit.parada(gws_fh, [por_gw[k]["freehit"] for k in ks],
+                                       [extra["semanas"].get(g, 1.0 * (g - gw_sig) + 0.5) for g in gws_fh],
+                                       M[:, ks], pos, extra.get("ft", 0), cfg)
+            extra["fh_parada"] = fh_parada
 
     wc = None
     if any(v["chip"] == "wildcard" for v in vig):
@@ -188,6 +209,17 @@ def calendario_hasta(fixtures, equipos, desde, hasta):
     return {"desde": desde, "hasta": hasta, "especiales": especiales, "sin_fecha": sin_fecha}
 
 
+def limites(tiene):
+    """Fechas límite escalonadas: un chip por jornada. Si vencen juntos, el Free Hit va al final
+    (es el seguro), antes el Bench Boost y antes el Wildcard (el Bench Boost va tras el Wildcard)."""
+    limite = {}
+    for h in sorted(set(tiene.values())):
+        orden = [ch for ch in ("freehit", "bboost", "wildcard", "3xc") if tiene.get(ch) == h]
+        for i, ch in enumerate(orden):
+            limite[ch] = h - i
+    return limite
+
+
 def planificar(vig, por_gw, wc, combo, gws, gw_sig, cfg, extra):
     c = cfg.get("chips", {})
     real = dict(REALISMO, **(c.get("realismo", {}) or {}))
@@ -196,17 +228,9 @@ def planificar(vig, por_gw, wc, combo, gws, gw_sig, cfg, extra):
     esp = {e["gw"]: e for e in cal.get("especiales", [])}
     bajas = extra.get("bajas", [])
     n_bajas = len(bajas)
-    lim_bajas = int(c.get("free_hit_bajas", 3))
     umbral_wc = float(c.get("wildcard", 10.0))
 
-    # Fechas límite escalonadas: un chip por jornada. Si vencen juntos, el Free Hit va al final
-    # (es el seguro), antes el Bench Boost y antes el Wildcard (el Bench Boost va tras el Wildcard).
-    limite = {}
-    hastas = sorted(set(tiene.values()))
-    for h in hastas:
-        orden = [ch for ch in ("freehit", "bboost", "wildcard", "3xc") if tiene.get(ch) == h]
-        for i, ch in enumerate(orden):
-            limite[ch] = h - i
+    limite = limites(tiene)
     detalle = []
     vgw = {f["gw"]: f for f in por_gw}
 
@@ -272,25 +296,39 @@ def planificar(vig, por_gw, wc, combo, gws, gw_sig, cfg, extra):
                  "no distingue cuál es mejor. Úsalo cuando tus 4 suplentes tengan partido y minutos; a más tardar "
                  "en la GW%d." % limite["bboost"], vgw.get(gw_sig, {}).get("bboost"))
 
-    # --- Free Hit
+    # --- Free Hit: se usa la jornada en que lo que gana supera lo que vale seguir guardándolo
     if "freehit" in tiene:
-        en_blanca = [x for x in blancas if x <= tiene["freehit"]]
-        if n_bajas >= lim_bajas:
-            fila("freehit", "usar", gw_sig, "Tienes %d titulares que probablemente no jueguen la GW%d (%s): es el "
-                 "caso para el que conviene guardarlo." % (n_bajas, gw_sig, ", ".join(b["n"] for b in bajas)),
-                 vgw.get(gw_sig, {}).get("freehit"), bajas=bajas)
-        elif en_blanca:
-            gu = en_blanca[0]
-            fila("freehit", "usar" if gu == gw_sig else "planificado", gu,
-                 "La GW%d tiene equipos sin partido (%s)." % (gu, ", ".join(esp[gu]["blancas"])),
-                 vgw.get(gu, {}).get("freehit"), bajas=bajas)
-        elif gw_sig >= limite["freehit"]:
+        par = extra.get("fh_parada")
+        filas = {f["gw"]: f for f in (par or {}).get("semanas", [])}
+        hoy = filas.get(gw_sig)
+        kw = {"bajas": bajas, "parada": par}
+        if gw_sig >= limite["freehit"]:
             fila("freehit", "usar", gw_sig, "Es tu última jornada para usarlo antes de que venza.",
-                 vgw.get(gw_sig, {}).get("freehit"), bajas=bajas)
+                 vgw.get(gw_sig, {}).get("freehit"), **kw)
+        elif hoy is None or hoy["umbral"] is None:
+            fila("freehit", "reservar", None, "Sin datos suficientes para compararlo con las próximas jornadas; "
+                 "a más tardar en la GW%d." % limite["freehit"], vgw.get(gw_sig, {}).get("freehit"), **kw)
+        elif hoy["ganancia_creible"] >= hoy["umbral"]:
+            txt = "Esta jornada gana %.1f pts (ajustado por riesgo), más que lo que vale seguir guardándolo (%.1f)." \
+                % (hoy["ganancia_creible"], hoy["umbral"])
+            if n_bajas:
+                txt += " Titulares que probablemente no jueguen: %s." % ", ".join(b["n"] for b in bajas)
+            fila("freehit", "usar", gw_sig, txt, hoy["ganancia"], **kw)
         else:
-            fila("freehit", "reservar", None, "Guárdalo como seguro para una jornada con %d o más titulares sin "
-                 "jugar (hoy: %d). Si no pasa, úsalo en la GW%d." % (lim_bajas, n_bajas, limite["freehit"]),
-                 vgw.get(gw_sig, {}).get("freehit"), bajas=bajas)
+            fut = [f for f in par["semanas"] if f["gw"] > gw_sig]
+            obj = max(fut, key=lambda f: f["prob"]) if fut else None
+            txt = "Esta jornada ganaría %.1f pts (ajustado por riesgo); seguir guardándolo vale %.1f." \
+                % (hoy["ganancia_creible"], hoy["umbral"])
+            if obj:
+                sig = [f for f in fut if f["umbral"] is not None]
+                txt += " La jornada más probable es la GW%d (gana %.1f hoy; %d %% de probabilidad de usarlo ahí)." \
+                    % (obj["gw"], obj["ganancia"], round(100 * obj["prob"]))
+                if sig:
+                    txt += " En la GW%d úsalo si su ganancia sigue en %.1f o más; si no, guárdalo." \
+                        % (sig[0]["gw"], sig[0]["umbral"])
+            txt += " A más tardar en la GW%d." % limite["freehit"]
+            fila("freehit", "planificado" if obj else "reservar", obj["gw"] if obj else None, txt,
+                 hoy["ganancia"], **kw)
 
     # --- Triple capitán
     if "3xc" in tiene:

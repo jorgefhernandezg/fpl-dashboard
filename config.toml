@@ -104,11 +104,16 @@ vender = []         # el plan de 2 semanas debe sacarlos
 
 [chips]
 # Medido en 2025-26: en jornadas normales la proyección NO distingue qué jornada es mejor para un chip,
-# así que el momento lo deciden jornadas dobles o en blanco, el Bench Boost tras el Wildcard y las bajas.
+# así que el momento lo deciden jornadas dobles o en blanco y el Bench Boost tras el Wildcard; el Free Hit, por parada óptima.
 # Valor real ≈ proyectado × realismo (Bench Boost 0.80; Wildcard ~0.5, con mucha incertidumbre).
 realismo = { bboost = 0.80, 3xc = 0.92, freehit = 1.0, wildcard = 0.5 }
 wildcard = 10.0      # puntos REALISTAS por encima de tu plan de transferencias libres para recomendarlo
-free_hit_bajas = 3   # titulares sin jugar la próxima jornada que justifican el Free Hit
+# Free Hit: se usa la jornada en que su ganancia (ajustada por riesgo) supera lo que vale seguir guardándolo.
+fh_credibilidad = 0.5   # parte de las diferencias proyectadas entre jornadas que se cree (en 2025-26 casi no predecían)
+fh_valor_info = 0.5     # parte de la mejora por información nueva que se cuenta (el resto es ruido del modelo)
+fh_baja_semanal = 0.025 # probabilidad semanal de que un titular caiga (medido en 2026-27)
+fh_persistencia = 0.6   # probabilidad de que siga fuera la semana siguiente
+fh_simulaciones = 40000
 
 [puntuacion]
 # Reglas de FPL. Ajusta si cambian.

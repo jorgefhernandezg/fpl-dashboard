@@ -79,8 +79,10 @@ def ejecutar(local=None, salida=None, ahora=None):
     jj = t["jugadores"].set_index("id")
     bajas = [{"id": int(i), "n": jj.at[i, "web_name"]} for i in est["plantilla"]
              if proy["base"].at[i, "p_tit"] >= 0.6 and det1.get(i, 0.0) < 20]
+    dl = ev.set_index("id")["deadline"]
+    semanas = {int(g): max((dl[g] - ahora).total_seconds() / (7 * 86400), 0.0) for g in gws if g in dl.index}
     rchips = chips.evaluar(X, t["jugadores"], est, gws, gw_sig, raw["boot"], cfg, gan_plan,
-                           extra={"calendario": cal_chips, "bajas": bajas})
+                           extra={"calendario": cal_chips, "bajas": bajas, "eo": eo, "semanas": semanas, "ft": ft})
 
     # --- registro de predicciones y validación ---
     ruta_reg = os.path.join(salida, "predicciones.csv")
