@@ -309,7 +309,7 @@ def planificar(vig, por_gw, wc, combo, gws, gw_sig, cfg, extra):
             fila("freehit", "reservar", None, "Sin datos suficientes para compararlo con las próximas jornadas; "
                  "a más tardar en la GW%d." % limite["freehit"], vgw.get(gw_sig, {}).get("freehit"), **kw)
         elif hoy["ganancia_creible"] >= hoy["umbral"]:
-            txt = "Esta jornada gana %.1f pts (ajustado por riesgo), más que lo que vale seguir guardándolo (%.1f)." \
+            txt = "Esta jornada gana %.1f pts creíbles (ajustado por riesgo), más que lo que vale seguir guardándolo (%.1f)." \
                 % (hoy["ganancia_creible"], hoy["umbral"])
             if n_bajas:
                 txt += " Titulares que probablemente no jueguen: %s." % ", ".join(b["n"] for b in bajas)
@@ -317,14 +317,14 @@ def planificar(vig, por_gw, wc, combo, gws, gw_sig, cfg, extra):
         else:
             fut = [f for f in par["semanas"] if f["gw"] > gw_sig]
             obj = max(fut, key=lambda f: f["prob"]) if fut else None
-            txt = "Esta jornada ganaría %.1f pts (ajustado por riesgo); seguir guardándolo vale %.1f." \
+            txt = "Esta jornada ganaría %.1f pts creíbles (ajustado por riesgo); seguir guardándolo vale %.1f." \
                 % (hoy["ganancia_creible"], hoy["umbral"])
             if obj:
                 sig = [f for f in fut if f["umbral"] is not None]
                 txt += " La jornada más probable es la GW%d (gana %.1f hoy; %d %% de probabilidad de usarlo ahí)." \
                     % (obj["gw"], obj["ganancia"], round(100 * obj["prob"]))
                 if sig:
-                    txt += " En la GW%d úsalo si su ganancia sigue en %.1f o más; si no, guárdalo." \
+                    txt += " En la GW%d úsalo si su ganancia creíble llega a %.1f; si no, guárdalo." \
                         % (sig[0]["gw"], sig[0]["umbral"])
             txt += " A más tardar en la GW%d." % limite["freehit"]
             fila("freehit", "planificado" if obj else "reservar", obj["gw"] if obj else None, txt,
