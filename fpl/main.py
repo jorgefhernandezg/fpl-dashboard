@@ -30,6 +30,19 @@ def r2(x, d=2):
     return round(float(x), d)
 
 
+def cruces_destacados(fut, equipos, gws, n=4):
+    """Por jornada, los partidos más desiguales: goles esperados a favor menos en contra."""
+    ab = equipos.set_index("team")["abrev"]
+    f = fut.assign(dif=fut["lam_favor"] - fut["lam_contra"])
+    out = {}
+    for g in gws:
+        d = f[f["gw"] == g].sort_values("dif", ascending=False).head(n)
+        out[int(g)] = [{"e": ab.get(r["team"], ""), "rival": ab.get(r["rival"], ""), "local": bool(r["local"]),
+                        "gf": round(float(r["lam_favor"]), 2), "gc": round(float(r["lam_contra"]), 2),
+                        "cs": round(float(r["p_cs"]), 2)} for _, r in d.iterrows()]
+    return out
+
+
 def ejecutar(local=None, salida=None, ahora=None):
     t0 = time.time()
     with open(os.path.join(RAIZ, "config.toml"), "rb") as f:
@@ -82,7 +95,11 @@ def ejecutar(local=None, salida=None, ahora=None):
     dl = ev.set_index("id")["deadline"]
     semanas = {int(g): max((dl[g] - ahora).total_seconds() / (7 * 86400), 0.0) for g in gws if g in dl.index}
     rchips = chips.evaluar(X, t["jugadores"], est, gws, gw_sig, raw["boot"], cfg, gan_plan,
-                           extra={"calendario": cal_chips, "bajas": bajas, "eo": eo, "semanas": semanas, "ft": ft})
+                           extra={"calendario": cal_chips, "bajas": bajas, "eo": eo, "semanas": semanas, "ft": ft,
+                                  "cal": proy["detalle"].pivot_table(index="id", columns="gw", values="calendario",
+                                                                      aggfunc="sum").reindex(index=X.index,
+                                                                                             columns=X.columns).fillna(0.0),
+                                  "cruces": cruces_destacados(proy["futuros"], t["equipos"], gws)})
 
     # --- registro de predicciones y validación ---
     ruta_reg = os.path.join(salida, "predicciones.csv")

@@ -16,7 +16,11 @@ Lo que vale esperar se simula:
     Hit, que elige entre todos, aprovecha esos cambios más que tu XI. Se cuenta solo una parte
     (`valor_info`), porque parte de esos cambios es ruido del modelo.
   - Credibilidad: en 2025-26 las diferencias proyectadas entre jornadas normales casi no predecían cuál
-    resultaba mejor, así que las ganancias de cada jornada se encogen hacia su promedio (`credibilidad`).
+    resultaba mejor, así que la parte de la ganancia que NO viene del calendario se encoge hacia su promedio
+    (`credibilidad`). La parte del calendario se cree entera.
+  - Énfasis en cruces desiguales (`enfasis_calendario`): en 2026-27 la diferencia real de xG entre los dos
+    equipos fue 1.22 veces la predicha (IC90 0.95–1.53, 120 partidos), así que para el Free Hit el efecto
+    del rival y la localía se multiplica por ese factor.
 El umbral de cada jornada sale de la inducción hacia atrás (Longstaff–Schwartz) sobre las simulaciones.
 """
 import numpy as np
@@ -47,8 +51,11 @@ def riesgo(ids, mult, xp_todos, pos_todos, eo_todos):
     return float(np.sqrt((((m - eo_todos) ** 2) * var).sum()))
 
 
-def ganancia(matriz, jug, plantilla, fh_ids, k, eo, cfg):
-    """Ganancia del Free Hit en la columna k, bruta y ajustada por riesgo."""
+def ganancia(matriz, jug, plantilla, fh_ids, k, eo, cfg, cal=None):
+    """Ganancia del Free Hit en la columna k, bruta y ajustada por riesgo.
+
+    cal: puntos que cada jugador gana o pierde por su rival y la localía (ya con el énfasis). Sirve para
+    separar la parte de la ganancia que viene del calendario."""
     lam_cap = float(cfg["decision"].get("aversion_capitania", 0.0))
     lam = float(cfg["decision"].get("aversion_riesgo", 0.0))
     col = matriz.iloc[:, k]
@@ -59,9 +66,11 @@ def ganancia(matriz, jug, plantilla, fh_ids, k, eo, cfg):
         xp = col.reindex(ids).fillna(0.0).values
         pos = [jug.at[i, "pos"] for i in ids]
         v, mult, cap = valor_xi(ids, xp, pos, eo, lam_cap)
-        r[nombre] = {"valor": v, "riesgo": riesgo(ids, mult, col, pos_todos, eo_todos), "capitan": int(ids[cap])}
+        r[nombre] = {"valor": v, "riesgo": riesgo(ids, mult, col, pos_todos, eo_todos), "capitan": int(ids[cap]),
+                     "cal": float((cal.iloc[:, k].reindex(ids).fillna(0.0).values * mult).sum()) if cal is not None else 0.0}
     bruta = r["fh"]["valor"] - r["tu"]["valor"]
     return {"bruta": bruta, "ajustada": bruta - lam * (r["fh"]["riesgo"] - r["tu"]["riesgo"]),
+            "calendario": r["fh"]["cal"] - r["tu"]["cal"],
             "valor_tu": r["tu"]["valor"], "valor_fh": r["fh"]["valor"],
             "riesgo_tu": r["tu"]["riesgo"], "riesgo_fh": r["fh"]["riesgo"], "capitan_fh": r["fh"]["capitan"]}
 
@@ -77,7 +86,7 @@ def _xi_vec(M, idx):
     return best + M.max(axis=1)
 
 
-def parada(gws, gan, semanas, M, pos, ft_ahora, cfg, semilla=11):
+def parada(gws, gan, semanas, M, pos, ft_ahora, cfg, semilla=11, gan_cal=None):
     """Política óptima de uso entre las jornadas `gws` (la última es obligatoria).
 
     gan: ganancia ajustada de cada jornada con la información de hoy. semanas: semanas hasta cada deadline.
@@ -91,8 +100,12 @@ def parada(gws, gan, semanas, M, pos, ft_ahora, cfg, semilla=11):
     cred = float(c.get("fh_credibilidad", 0.5))
     rng = np.random.default_rng(semilla)
     n = len(gws)
-    mu = float(np.mean(gan))
-    base = [mu + cred * (g - mu) for g in gan]
+    # La parte que viene del calendario (rivales y localía) se cree entera: la fuerza de los cruces se
+    # predice bien (pendiente ≈ 1.0–1.2 en 2026-27). Solo se encoge hacia el promedio el resto (forma, minutos).
+    cal_g = list(gan_cal) if gan_cal is not None else [0.0] * len(gan)
+    resto = [g - c for g, c in zip(gan, cal_g)]
+    mu = float(np.mean(resto))
+    base = [c + mu + cred * (r - mu) for c, r in zip(cal_g, resto)]
     pos = np.asarray(pos)
     idx = {p: np.where(pos == p)[0] for p in ("GKP", "DEF", "MID", "FWD")}
     out = np.zeros((N, 15), bool)
@@ -143,10 +156,12 @@ def parada(gws, gan, semanas, M, pos, ft_ahora, cfg, semilla=11):
     for k in range(n):
         p = libre & usa[k]
         filas.append({"gw": int(gws[k]), "ganancia": round(gan[k], 2), "ganancia_creible": round(base[k], 2),
+                      "calendario": round(cal_g[k], 2),
                       "umbral": None if umbral[k] is None else round(umbral[k], 2),
                       "prob": round(float(p.mean()), 3), "esperada": round(float(G[k].mean()), 2),
                       "semanas": round(semanas[k], 2)})
         libre &= ~p
     return {"semanas": filas, "optimo": round(float(V.mean()), 2),
             "parametros": {"baja_semanal": h, "persistencia": persist, "valor_info": info, "credibilidad": cred,
+                           "enfasis_calendario": float(c.get("fh_enfasis_calendario", 1.0)),
                            "simulaciones": N}}

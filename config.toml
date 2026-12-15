@@ -109,7 +109,8 @@ vender = []         # el plan de 2 semanas debe sacarlos
 realismo = { bboost = 0.80, 3xc = 0.92, freehit = 1.0, wildcard = 0.5 }
 wildcard = 10.0      # puntos REALISTAS por encima de tu plan de transferencias libres para recomendarlo
 # Free Hit: se usa la jornada en que su ganancia (ajustada por riesgo) supera lo que vale seguir guardándolo.
-fh_credibilidad = 0.5   # parte de las diferencias proyectadas entre jornadas que se cree (en 2025-26 casi no predecían)
+fh_credibilidad = 0.5   # parte de las diferencias entre jornadas que NO vienen del calendario que se cree
+fh_enfasis_calendario = 1.2  # multiplica el efecto del rival y la localía en el Free Hit (medido: 1.22, IC90 0.95-1.53)
 fh_valor_info = 0.5     # parte de la mejora por información nueva que se cuenta (el resto es ruido del modelo)
 fh_baja_semanal = 0.025 # probabilidad semanal de que un titular caiga (medido en 2026-27)
 fh_persistencia = 0.6   # probabilidad de que siga fuera la semana siguiente

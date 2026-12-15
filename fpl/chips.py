@@ -127,6 +127,21 @@ def evaluar(matriz, jugadores, estado, gws, gw_sig, boot, cfg, ganancia_plan=0.0
     cand = list(dict.fromkeys(cand + list(plantilla)))
     Xc = matriz.loc[cand]
     presupuesto = estado["banco"] + sum(estado["venta"].values())
+    # Free Hit: el efecto del calendario (rival y localía) se amplifica para dar más peso a los cruces desiguales
+    gamma = float(c.get("fh_enfasis_calendario", 1.0))
+    cal = (extra or {}).get("cal")
+    if cal is not None:
+        cal_fh = cal.reindex(index=matriz.index, columns=matriz.columns).fillna(0.0) * gamma
+        X_fh = matriz + cal_fh * (gamma - 1) / gamma
+    else:
+        cal_fh, X_fh = None, matriz
+    tot_fh = (X_fh * pesos).sum(axis=1)
+    cand_fh = []
+    for p, q in CUPO.items():
+        ids = tot_fh[[i for i in disp if j.at[i, "pos"] == p]]
+        cand_fh += [x for g in X_fh.columns for x in X_fh.loc[ids.index, g].sort_values(ascending=False).head(25).index]
+        cand_fh += list(j.loc[[i for i in disp if j.at[i, "pos"] == p]].sort_values("now_cost").head(4).index)
+    Xc_fh = X_fh.loc[list(dict.fromkeys(cand_fh + list(plantilla)))]
 
     por_gw = []
     for k, gw in enumerate(gws):
@@ -135,10 +150,12 @@ def evaluar(matriz, jugadores, estado, gws, gw_sig, boot, cfg, ganancia_plan=0.0
         fila = {"gw": gw, "xi": round(v, 2), "3xc": round(float(M[cap, k]), 2),
                 "capitan": int(plantilla[cap]), "bboost": round(float(M[banca, k].sum()), 2)}
         if any(v["chip"] == "freehit" for v in vig) and extra and extra.get("eo") is not None:
-            fh_ids, _ = _mejor_equipo(Xc, j, [k], [1.0], presupuesto)
+            fh_ids, _ = _mejor_equipo(Xc_fh, j, [k], [1.0], presupuesto)
             if fh_ids:
-                gfh = freehit.ganancia(matriz, j, plantilla, fh_ids, k, extra["eo"], cfg)
+                gfh = freehit.ganancia(X_fh, j, plantilla, fh_ids, k, extra["eo"], cfg, cal=cal_fh)
                 fila["freehit"] = round(gfh["ajustada"], 2)
+                fila["freehit_calendario"] = round(gfh["calendario"], 2)
+                fila["cruces"] = (extra.get("cruces") or {}).get(int(gw), [])
                 fila["freehit_bruta"] = round(gfh["bruta"], 2)
                 fila["freehit_capitan"] = gfh["capitan_fh"]
                 fila["freehit_xi"] = [int(i) for i in fh_ids]
@@ -151,9 +168,11 @@ def evaluar(matriz, jugadores, estado, gws, gw_sig, boot, cfg, ganancia_plan=0.0
         ks = [k for k, gw in enumerate(gws) if gw <= lim["freehit"] and "freehit" in por_gw[k]]
         if ks:
             gws_fh = [gws[k] for k in ks]
+            M_fh = X_fh.loc[plantilla].values
             fh_parada = freehit.parada(gws_fh, [por_gw[k]["freehit"] for k in ks],
                                        [extra["semanas"].get(g, 1.0 * (g - gw_sig) + 0.5) for g in gws_fh],
-                                       M[:, ks], pos, extra.get("ft", 0), cfg)
+                                       M_fh[:, ks], pos, extra.get("ft", 0), cfg,
+                                       gan_cal=[por_gw[k].get("freehit_calendario", 0.0) for k in ks])
             extra["fh_parada"] = fh_parada
 
     wc = None
