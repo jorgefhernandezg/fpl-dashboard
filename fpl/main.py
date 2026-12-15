@@ -87,6 +87,11 @@ def ejecutar(local=None, salida=None, ahora=None):
     reg, escrito = predicciones.actualizar_registro(ruta_reg, gw_sig, deadline, ahora, X,
                                                     proy["detalle"], t["jugadores"])
     valid = predicciones.validar(reg, t)
+    _fx = t["fixtures"]
+    _abiertos = _fx[(_fx["event"] == gw_actual) & (_fx["finished"] != True)]
+    print(f"GW{gw_actual} cerrada: {gw_actual in predicciones.jornadas_cerradas(t)} | partidos sin confirmar: "
+          + ", ".join(f"{r.team_h}-{r.team_a} (prov={r.get('finished_provisional')}, inicio={r.get('kickoff_time')})"
+                      for _, r in _abiertos.iterrows()))
     auditoria = auditar_capitania(fuente, team_id, reg, t)
 
     # --- salida ---
