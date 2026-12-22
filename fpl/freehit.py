@@ -67,12 +67,14 @@ def ganancia(matriz, jug, plantilla, fh_ids, k, eo, cfg, cal=None):
         pos = [jug.at[i, "pos"] for i in ids]
         v, mult, cap = valor_xi(ids, xp, pos, eo, lam_cap)
         r[nombre] = {"valor": v, "riesgo": riesgo(ids, mult, col, pos_todos, eo_todos), "capitan": int(ids[cap]),
+                     "titulares": [int(ids[i]) for i in range(len(ids)) if mult[i] > 0],
                      "cal": float((cal.iloc[:, k].reindex(ids).fillna(0.0).values * mult).sum()) if cal is not None else 0.0}
     bruta = r["fh"]["valor"] - r["tu"]["valor"]
     return {"bruta": bruta, "ajustada": bruta - lam * (r["fh"]["riesgo"] - r["tu"]["riesgo"]),
             "calendario": r["fh"]["cal"] - r["tu"]["cal"],
             "valor_tu": r["tu"]["valor"], "valor_fh": r["fh"]["valor"],
-            "riesgo_tu": r["tu"]["riesgo"], "riesgo_fh": r["fh"]["riesgo"], "capitan_fh": r["fh"]["capitan"]}
+            "riesgo_tu": r["tu"]["riesgo"], "riesgo_fh": r["fh"]["riesgo"], "capitan_fh": r["fh"]["capitan"],
+            "titulares_fh": r["fh"]["titulares"]}
 
 
 def _xi_vec(M, idx):

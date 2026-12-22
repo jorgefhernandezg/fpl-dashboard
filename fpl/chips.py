@@ -159,6 +159,7 @@ def evaluar(matriz, jugadores, estado, gws, gw_sig, boot, cfg, ganancia_plan=0.0
                 fila["freehit_bruta"] = round(gfh["bruta"], 2)
                 fila["freehit_capitan"] = gfh["capitan_fh"]
                 fila["freehit_xi"] = [int(i) for i in fh_ids]
+                fila["freehit_titulares"] = gfh["titulares_fh"]
         por_gw.append(fila)
 
     # Free Hit: parada óptima entre esta jornada y su fecha límite

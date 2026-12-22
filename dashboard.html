@@ -667,7 +667,9 @@ function vistaChips(D) {
         <td class="n">${signo((pg[f.gw] || {}).freehit_bruta)}</td><td class="n">${signo(f.ganancia)}</td><td class="n">${signo(f.calendario)}</td><td class="n"><b>${signo(f.ganancia_creible)}</b></td>
         <td class="n">${f.umbral == null ? "última" : f1(f.umbral)}</td><td class="n">${Math.round(100 * f.prob)} %</td></tr>`).join("");
       const obj = pg[c.gw_uso || gw] || {};
-      const xi = (obj.freehit_xi || []).map(i => esc(nombreJ(D, i)) + (i === obj.freehit_capitan ? " (C)" : "")).join(", ");
+      const titFH = obj.freehit_titulares || obj.freehit_xi || [];
+      const xi = titFH.map(i => esc(nombreJ(D, i)) + (i === obj.freehit_capitan ? " (C)" : "")).join(", ")
+        + (obj.freehit_titulares ? ` · <span class="muted">Banco: ${(obj.freehit_xi || []).filter(i => !titFH.includes(i)).map(i => esc(nombreJ(D, i))).join(", ")}</span>` : "");
       extra += `<div class="tabla"><table><thead><tr><th>Jornada</th><th class="n" title="Mejor XI posible menos tu XI, en puntos proyectados">Ganancia</th>
         <th class="n" title="Descontando 0.5 × el aumento de riesgo frente al campo">Ajustada por riesgo</th>
         <th class="n" title="Parte de la ganancia que viene de los rivales y la localía (con el énfasis en cruces desiguales)">Por calendario</th>
@@ -676,7 +678,7 @@ function vistaChips(D) {
         <th class="n" title="Probabilidad de terminar usándolo esa jornada, según la simulación">Probabilidad</th></tr></thead><tbody>${filas}</tbody></table></div>
         <p class="small muted" style="margin:0">Cada jornada se compara lo que gana el Free Hit con lo que vale seguir guardándolo: la ganancia esperada de las jornadas que quedan más su valor como seguro (lesiones y sanciones nuevas que tus transferencias libres no alcancen a cubrir). Se simulan ${(c.parada.parametros.simulaciones / 1000).toFixed(0)} mil escenarios. La parte que viene del calendario se cree entera y con énfasis en los cruces desiguales (el efecto del rival y la localía × ${f2(c.parada.parametros.enfasis_calendario ?? 1)}); del resto (forma, minutos) solo se cree el ${Math.round(100 * c.parada.parametros.credibilidad)} %, porque en 2025-26 esas diferencias entre jornadas casi no predecían cuál salía mejor.</p>
         <p class="small" style="margin:0"><b>Cruces más desiguales</b> (goles esperados a favor–en contra): ${c.parada.semanas.map(f => `GW${f.gw}: ${((pg[f.gw] || {}).cruces || []).slice(0, 3).map(x => `${esc(x.e)} ${x.local ? "vs" : "en"} ${esc(x.rival)} ${f1(x.gf)}–${f1(x.gc)}`).join(", ")}`).join(" · ")}</p>
-        ${xi ? `<p class="small" style="margin:0"><b>Equipo Free Hit para la GW${c.gw_uso || gw} (hoy):</b> ${xi}</p>` : ""}`;
+        ${xi ? `<p class="small" style="margin:0"><b>XI Free Hit para la GW${c.gw_uso || gw} (hoy):</b> ${xi}</p><p class="small muted" style="margin:0">El equipo se elige para maximizar los 11 titulares más el capitán; el banco solo desempata y se llena con el dinero que sobra.</p>` : ""}`;
     }
     const porgw = (c.por_gw || []).length && c.chip !== "wildcard" && c.chip !== "freehit" ? `<p class="small muted" style="margin:0">Proyección por jornada: ${c.por_gw.map(x => `GW${x.gw} ${f1(x.valor)}`).join(" · ")}. Sin jornadas dobles, estas diferencias son ruido: no indican qué jornada es mejor.</p>` : "";
     return `<div class="panel chip"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline">
