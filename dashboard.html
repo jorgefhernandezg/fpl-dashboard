@@ -436,7 +436,7 @@ function vistaResumen(D) {
   // protección de rank
   const R = D.riesgo || {}, am = (R.amenazas || []).filter(a => D.porId.get(a.id)).slice(0, 6);
   const filasAm = am.map(a => { const j = D.porId.get(a.id);
-    return `<tr><td>${etiquetaJ(D, a.id)}</td><td class="n">${Math.round(a.eo * 100)}%</td><td class="n">${f1(a.xp1)}</td><td>${senales(j)}</td></tr>`; }).join("");
+    return `<tr><td>${etiquetaJ(D, a.id)}</td><td class="n">${Math.round(a.eo * 100)}%${j && j.eog != null && m.zona ? `<span class="muted small"> (global ${Math.round(j.eog * 100)}%)</span>` : ""}</td><td class="n">${f1(a.xp1)}</td><td>${senales(j)}</td></tr>`; }).join("");
 
   return `
   <div class="panel veredicto"><h3>Plan para las próximas 2 jornadas</h3><div class="titular">${titular}</div>${detalle}
@@ -460,7 +460,8 @@ function vistaResumen(D) {
       </div>
       <div class="panel"><h2>Protección de rank</h2>
         <p class="small muted" style="margin:0">Jugadores muy poseídos que no tienes: si suman, el campo te saca ventaja. Están ordenados por cuántos puntos le dan al campo en la GW${gw}. Tu exposición actual: ${f1((R.base || [])[0])} pts de desviación frente al campo.</p>
-        ${filasAm ? `<div class="tabla"><table><thead><tr><th>Jugador</th><th class="n">Prop. efectiva</th><th class="n">xPts GW${gw}</th><th>Señales</th></tr></thead><tbody>${filasAm}</tbody></table></div>` : '<p class="muted" style="margin:0">Tienes a todos los jugadores con más de 10% de propiedad.</p>'}
+        <p class="small muted" style="margin:0">${m.zona ? `El campo son tus rivales directos: ${m.zona.equipos} equipos de los puestos ${m.zona.rango[0].toLocaleString("es")}–${m.zona.rango[1].toLocaleString("es")}, con sus alineaciones de la GW${m.zona.gw_muestra} (sin triple capitán ni Bench Boost) ajustadas por las transferencias desde entonces. La alineación, la capitanía y las transferencias usan esta propiedad.` : "El campo es el total de equipos de FPL (no se pudo medir tu zona en esta corrida)."}</p>
+        ${filasAm ? `<div class="tabla"><table><thead><tr><th>Jugador</th><th class="n">Prop. efectiva${m.zona ? " en tu zona" : ""}</th><th class="n">xPts GW${gw}</th><th>Señales</th></tr></thead><tbody>${filasAm}</tbody></table></div>` : '<p class="muted" style="margin:0">Tienes a todos los jugadores con más de 10% de propiedad.</p>'}
       </div>
     </div>
   </div>`;
