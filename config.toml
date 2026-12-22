@@ -69,6 +69,7 @@ margen_golpe = 1.5                 # además de los 4 puntos del golpe (solo si 
 # Protección de rank: cuánto castigar que tu equipo se separe del campo (riesgo = desviación típica
 # de tus puntos menos los del campo). 0 = solo puntos esperados. 0.25 = 1 punto de riesgo vale 0.25 pts.
 aversion_riesgo = 0.5   # subido de 0.25 el 14-dic: más protección de rank en transferencias marginales
+eo_fuente = "zona"   # "zona": propiedad medida en equipos cerca de tu puesto; "global": la de todos
 # Valor del dinero que queda en el banco tras un cambio.
 # "opcion": vale lo que permite comprar. Se busca el mejor cambio que ese dinero vuelve posible y que sin él
 #   no alcanza, y se cuenta factor_opcion_dinero de su ganancia (usarlo exige otra transferencia). Si con más
@@ -124,3 +125,10 @@ asistencia = 3
 contribucion_defensiva = 2
 atajadas_por_punto = 3
 goles_en_contra_por_punto = 2
+
+[zona]
+# Muestra de equipos de la clasificación general cerca de tu puesto para medir la propiedad de tus rivales directos
+ancho = 0.25       # puestos entre tu rank × (1 − ancho) y × (1 + ancho)
+paginas = 15       # páginas de la clasificación (50 equipos cada una) elegidas al azar en ese rango
+por_pagina = 10    # equipos tomados de cada página
+prior = 30         # equipos "a priori" para mezclar con la propiedad global

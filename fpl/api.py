@@ -25,10 +25,12 @@ class Fuente:
             self.sesion = s
 
     def get(self, ruta):
-        ruta = ruta.strip("/") + "/"
+        ruta = ruta.strip("/")
+        if "?" not in ruta:
+            ruta += "/"
         self.llamadas += 1
         if self.local:
-            p = os.path.join(self.local, ruta.strip("/").replace("/", "__") + ".json")
+            p = os.path.join(self.local, ruta.strip("/").replace("/", "__").replace("?", "__") + ".json")
             with open(p) as f:
                 return json.load(f)
         r = self.sesion.get(BASE + "/" + ruta, timeout=30)

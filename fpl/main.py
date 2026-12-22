@@ -13,7 +13,7 @@ import tomllib
 import numpy as np
 import pandas as pd
 
-from . import ajustes, chips, datos, diagnosticos, modelo, momento, predicciones, transferencias
+from . import zona, ajustes, chips, datos, diagnosticos, modelo, momento, predicciones, transferencias
 from .api import Fuente
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -76,7 +76,8 @@ def ejecutar(local=None, salida=None, ahora=None):
     aplicar_cambios_hechos(est, cfg, t["jugadores"], gw_sig, aj["avisos"])
     ft_cfg = cfg["equipo"]["transferencias_libres"]
     ft = int(ft_cfg) if ft_cfg else est["ft_estimadas"]
-    eo = propiedad_efectiva(t, gw_actual, cfg)
+    eo, info_zona, prop_zona = eo_rivales(fuente, t, est, gw_actual, cfg, team_id, salida)
+    est["zona"] = {"info": info_zona, "prop": prop_zona, "eo_global": propiedad_efectiva(t, gw_actual, cfg)}
     evalu = transferencias.Evaluador(X, t["jugadores"], cfg, eo, pjuega=proy["pjuega"])
     busq = transferencias.buscar(evalu, est["plantilla"], est["banco"], est["venta"], cfg, aj=aj)
     planes, plan_libre = transferencias.planificar(X, t["jugadores"], cfg, eo, est, ft, busq, aj, pjuega=proy["pjuega"])
@@ -150,6 +151,32 @@ def aplicar_cambios_hechos(est, cfg, jugadores, gw_sig, avisos):
         est["compra"][entra] = precio
         est["pendientes"].append({"element_out": int(sale), "element_in": int(entra), "manual": True})
         est["ft_estimadas"] = max(0, est["ft_estimadas"] - 1)
+
+
+def eo_rivales(fuente, t, est, gw_actual, cfg, team_id, salida):
+    """EO de tus rivales directos: medida en una muestra de equipos de tu zona del ranking
+    (cfg decision.eo_fuente = "zona"), o la global aproximada si no se puede medir."""
+    global_ = propiedad_efectiva(t, gw_actual, cfg)
+    if cfg["decision"].get("eo_fuente", "global") != "zona":
+        return global_, None, None
+    rank = (est.get("entrada") or {}).get("summary_overall_rank")
+    cerradas = predicciones.jornadas_cerradas(t)
+    gw_m = max([g for g in cerradas if g <= gw_actual], default=None)
+    if not rank or gw_m is None:
+        return global_, None, None
+    try:
+        m = zona.medir(fuente, int(rank), int(gw_m), team_id, cfg, os.path.join(salida, "zona"))
+        ruta_reg = os.path.join(salida, "predicciones.csv")
+        reg = pd.read_csv(ruta_reg) if os.path.exists(ruta_reg) else pd.DataFrame(columns=["gw", "element", "propiedad"])
+        pg = reg[reg["gw"] == gw_m].drop_duplicates("element").set_index("element")["propiedad"]
+        eo, prop, info = zona.eo_zona(m, t["jugadores"], pg, cfg)
+        if info["equipos"] < 20:
+            raise ValueError("muestra muy chica (%d equipos)" % info["equipos"])
+        print("EO de tu zona: %d equipos de los puestos %s (GW%d)" % (info["equipos"], info["rango"], gw_m))
+        return eo, info, prop
+    except Exception as e:  # sin muestra: se usa la global
+        print("EO de tu zona no disponible (%s); se usa la global" % e)
+        return global_, None, None
 
 
 def propiedad_efectiva(t, gw_actual, cfg):
@@ -247,6 +274,8 @@ def armar_salida(t, cfg, proy, diag, est, busq, planes, ft, gws, gw_actual, gw_s
             "ptit": r2(b.at[pid, "p_tit"]), "xg90": r2(b.at[pid, "xg90"]), "xa90": r2(b.at[pid, "xa90"]),
             "pdc": r2(b.at[pid, "p_dc"]) if r["pos"] != "GKP" else None,
             "eo": r2(eo.get(pid, 0), 3),
+            "eog": r2(est["zona"]["eo_global"].get(pid, 0), 3),
+            "ownz": (r2(100 * est["zona"]["prop"].get(pid, 0), 1) if est["zona"]["prop"] is not None else None),
             "proy": r2(r["proy_precio"], 0),
             "c": [r2(comp[k_].get(pid, 0.0)) for k_ in ("min", "ata", "def", "bon", "cal")],
         }
@@ -335,6 +364,7 @@ def armar_salida(t, cfg, proy, diag, est, busq, planes, ft, gws, gw_actual, gw_s
                    "ft_configuradas": bool(cfg["equipo"]["transferencias_libres"]),
                    "pendientes": [{"entra": int(p["element_in"]), "sale": int(p["element_out"])}
                                   for p in est["pendientes"]]},
+        "zona": est["zona"]["info"],
         "modelo": {"mu": r2(proy["mu"], 3), "ventaja_local": r2(proy["ventaja_local"], 3),
                    "vida_media": cfg["forma"]["vida_media_jugador"], "k_ataque": cfg["forma"]["k_ataque"],
                    "umbral_ft": cfg["decision"]["umbral_transferencia_libre"],
