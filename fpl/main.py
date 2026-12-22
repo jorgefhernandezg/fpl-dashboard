@@ -189,7 +189,10 @@ def auditar_capitania(fuente, team_id, reg, t):
                       "sugerido": sugerido, "xp_sugerido": r2(pr.max()),
                       "real_sugerido": int(reales.get((gw, sugerido), 0)),
                       "campo": campo, "real_campo": int(reales.get((gw, campo), 0)) if campo else None,
-                      "chip": p.get("active_chip")})
+                      "chip": p.get("active_chip"),
+                      "picks": [[int(x["element"]), int(x["multiplier"]), int(x["position"]),
+                                 int(reales.get((gw, x["element"]), 0))] for x in p["picks"]],
+                      "autosubs": [[int(a["element_in"]), int(a["element_out"])] for a in p.get("automatic_subs", [])]})
     return filas
 
 
