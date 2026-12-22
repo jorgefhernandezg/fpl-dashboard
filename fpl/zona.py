@@ -47,7 +47,7 @@ def _muestrear(fuente, rank, gw, team_id, c):
         if pk.get("active_chip") == "freehit":
             continue  # su equipo de esa jornada no es el que tendrá después
         equipos.append({"entry": e, "rank": rk, "chip": pk.get("active_chip"),
-                        "picks": [[x["element"], x["multiplier"]] for x in pk["picks"]]})
+                        "picks": [[x["element"], x["multiplier"], x["position"]] for x in pk["picks"]]})
     return {"gw": gw, "rank_usuario": rank, "rango": [lo, hi], "paginas": pags, "equipos": equipos}
 
 
@@ -70,17 +70,32 @@ def medir(fuente, rank, gw, team_id, cfg, carpeta):
 
 
 def resumen(m, index):
-    """Propiedad, titularidad y EO por jugador en la muestra (fracciones de equipos)."""
-    n = len(m["equipos"])
+    """Propiedad, titularidad y EO por jugador en la muestra (fracciones de equipos).
+
+    Los chips de esa jornada no se repiten la siguiente: el triple capitán cuenta como capitán normal y,
+    con Bench Boost, el banco cuenta como banco (si la muestra no guarda la posición, ese equipo no cuenta
+    para la EO, solo para la propiedad)."""
+    eq = m["equipos"]
     prop = pd.Series(0.0, index=index)
     tit = pd.Series(0.0, index=index)
     eo = pd.Series(0.0, index=index)
-    for e in m["equipos"]:
-        for el, mu in e["picks"]:
+    n_eo = 0
+    for e in eq:
+        bb = e.get("chip") == "bboost"
+        con_pos = all(len(x) > 2 for x in e["picks"])
+        cuenta_eo = not (bb and not con_pos)
+        n_eo += cuenta_eo
+        for x in e["picks"]:
+            el, mu = x[0], min(x[1], 2)
+            if bb and con_pos and x[2] > 11:
+                mu = 0
             if el in prop.index:
                 prop[el] += 1
-                tit[el] += mu > 0
-                eo[el] += mu
+                if cuenta_eo:
+                    tit[el] += mu > 0
+                    eo[el] += mu
+    n = len(eq)
+    return prop / max(n, 1), tit / max(n_eo, 1), eo / max(n_eo, 1), n
     return prop / max(n, 1), tit / max(n, 1), eo / max(n, 1), n
 
 
