@@ -173,6 +173,11 @@ def eo_rivales(fuente, t, est, gw_actual, cfg, team_id, salida):
         if info["equipos"] < 20:
             raise ValueError("muestra muy chica (%d equipos)" % info["equipos"])
         print("EO de tu zona: %d equipos de los puestos %s (GW%d)" % (info["equipos"], info["rango"], gw_m))
+        try:
+            info["chips"] = zona.chips_usados(fuente, m, os.path.join(salida, "zona", "gw%d.json" % gw_m))
+            print("Chips sin usar en tu zona (primera mitad):", info["chips"])
+        except Exception as e:
+            print("No se pudieron leer los chips de la zona:", e)
         return eo, info, prop
     except Exception as e:  # sin muestra: se usa la global
         print("EO de tu zona no disponible (%s); se usa la global" % e)

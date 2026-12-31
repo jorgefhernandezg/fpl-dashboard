@@ -119,3 +119,27 @@ def eo_zona(m, jug, prop_global_gw, cfg):
     out = w * eo_aj + (1 - w) * glob
     info = {"gw_muestra": int(m["gw"]), "equipos": int(n), "rango": m["rango"], "peso_muestra": round(w, 2)}
     return out, prop, info
+
+
+def chips_usados(fuente, m, ruta=None, limite=19):
+    """Agrega a cada equipo de la muestra los chips que ya usó (de su historial) y resume qué fracción
+    todavía tiene cada chip de la primera mitad (hasta la jornada `limite`)."""
+    cambiado = False
+    for e in m["equipos"]:
+        if "chips_hist" in e:
+            continue
+        try:
+            h = fuente.get("entry/%d/history/" % e["entry"])
+            e["chips_hist"] = [[c["name"], int(c["event"])] for c in h.get("chips", [])]
+            cambiado = True
+        except Exception:
+            pass
+    if cambiado and ruta:
+        with open(ruta, "w") as f:
+            json.dump(m, f)
+    con = [e for e in m["equipos"] if "chips_hist" in e]
+    disp = {}
+    for chip in ("freehit", "bboost", "3xc", "wildcard"):
+        disp[chip] = round(sum(not any(n == chip and ev <= limite for n, ev in e["chips_hist"]) for e in con)
+                           / max(len(con), 1), 3)
+    return {"equipos": len(con), "disponible_primera_mitad": disp}
