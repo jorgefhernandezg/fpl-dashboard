@@ -1,0 +1,27 @@
+name: Datos crudos para backtest
+on:
+  workflow_dispatch:
+jobs:
+  descargar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: |
+          python - <<'PY'
+          import json, os
+          from fpl.api import Fuente
+          from fpl import datos
+          raw = datos.descargar(Fuente())
+          os.makedirs("crudos", exist_ok=True)
+          json.dump(raw, open("crudos/raw.json", "w"))
+          print("jornadas:", sorted(raw["live"]))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crudos
+          path: crudos/raw.json
+          retention-days: 7
