@@ -29,7 +29,12 @@ ignorar_ausencias_iniciales = false
 # porque reparte entre muchos suplentes lo que en realidad hereda uno solo. Desactivado.
 normalizar_titulares = false
 titular_maximo = 0.95
-vida_media_equipo = 10  # igual, para la fuerza de ataque/defensa de los equipos
+# Fuerza de ataque/defensa de los equipos. Backtest 2026-27 (GW8-18, 1-ene-2027): la forma reciente de los equipos
+# predice mejor; con 4 (antes 10) mejora el orden en las dos mitades de la muestra y a 1 y 5 jornadas.
+vida_media_equipo = 4
+# Probabilidad de ser titular: p' = p + realce·p·(1−p). Medido GW8-18: los que el modelo daba 55-75% titulares
+# lo fueron 71-75% (las ausencias por lesión o rotación puntual bajan su historial). 0.3 corrige el medio.
+realce_titular = 0.3
 k_ataque = 180          # minutos de "ancla" hacia el promedio de la posición (xG, xA)
 k_bonus = 270
 k_atajadas = 270
@@ -53,6 +58,14 @@ factor_asistencias = { DEF = 1.28, MID = 1.32, FWD = 1.7, GKP = 1.0 }
 # Normalizar el xG/xA pasado por la dificultad de cada rival. Probado en 2025-26: no mejora el orden
 # (0.278 con y sin ajuste), porque con varias jornadas los rivales se compensan. Desactivado.
 ajuste_rival = false
+# Cruces desiguales: las fuerzas de los equipos se elevan a este exponente. Medido GW8-18: la diferencia real de
+# xG entre los dos equipos fue 1.35 veces la proyectada; con 1.35 la pendiente queda en ~1 (IC90 0.8-1.3).
+exponente_fuerza = 1.35
+# Vallas invictas y goles en contra con la razón goles/xG de la temporada (esta temporada ~0.93: hay menos goles
+# que xG), encogida hacia 1 con prior_partidos_goles. Medido GW8-18: vallas esperadas 23% vs reales 28%.
+calibrar_goles = true
+prior_partidos_goles = 100
+ceros_extra = 0.0
 # Penales: lista de la temporada copiada de Transfermarkt (data/penales_2026.csv). El xG de cada penal
 # pateado (0.79) sale de la producción de juego del jugador, y el xG de penales se proyecta aparte para el
 # lanzador designado según el ritmo de penales de su equipo. Hay que añadir los penales nuevos cada semana:
@@ -111,7 +124,7 @@ realismo = { bboost = 0.80, 3xc = 0.92, freehit = 1.0, wildcard = 0.5 }
 wildcard = 10.0      # puntos REALISTAS por encima de tu plan de transferencias libres para recomendarlo
 # Free Hit: se usa la jornada en que su ganancia (ajustada por riesgo) supera lo que vale seguir guardándolo.
 fh_credibilidad = 0.5   # parte de las diferencias entre jornadas que NO vienen del calendario que se cree
-fh_enfasis_calendario = 1.2  # multiplica el efecto del rival y la localía en el Free Hit (medido: 1.22, IC90 0.95-1.53)
+fh_enfasis_calendario = 1.0  # el modelo ya amplifica los cruces (exponente_fuerza); 1.0 evita contarlo dos veces
 fh_valor_info = 0.5     # parte de la mejora por información nueva que se cuenta (el resto es ruido del modelo)
 fh_baja_semanal = 0.025 # probabilidad semanal de que un titular caiga (medido en 2026-27)
 fh_persistencia = 0.6   # probabilidad de que siga fuera la semana siguiente

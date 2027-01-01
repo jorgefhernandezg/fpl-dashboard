@@ -76,6 +76,11 @@ def modelo_minutos(t, cfg):
         })
 
     m = g.groupby("element").apply(agg, include_groups=False)
+    # Los titulares intermitentes empiezan más de lo que sugiere su historial ponderado (ausencias por lesión o
+    # rotación puntual cuentan como "no titular"): p' = p + a·p·(1 − p), que corrige el medio y deja los extremos.
+    a = float(cfg["forma"].get("realce_titular", 0.0))
+    if a:
+        m["p_tit"] = (m["p_tit"] + a * m["p_tit"] * (1 - m["p_tit"])).clip(0, 1)
     m["min_sup"] = m["min_sup"].clip(5, 35).fillna(18.0)
     m["min_tit"] = m["min_tit"].clip(30, 90)
     return m
@@ -281,6 +286,22 @@ def fuerza_equipos(partidos, cfg):
     return fuerza, mu, r
 
 
+def factor_goles(t, cfg):
+    """Goles reales / xG de la temporada (partidos jugados), encogido hacia 1 con `prior_partidos_goles`."""
+    cal = cfg.get("calibracion", {})
+    if not cal.get("calibrar_goles", False):
+        return 1.0
+    fx = t["fixtures"]
+    jug = fx[fx["jugado"]]
+    goles = float(jug["team_h_score"].fillna(0).sum() + jug["team_a_score"].fillna(0).sum())
+    xg = float(t["jug_gw"]["xg"].sum())
+    n = 2 * len(jug)
+    k = float(cal.get("prior_partidos_goles", 100))
+    if xg <= 0 or n == 0:
+        return 1.0
+    return float((goles + k * xg / n) / (xg + k * xg / n))
+
+
 def partidos_futuros(t, gws):
     fx = t["fixtures"]
     fut = fx[fx["event"].isin(gws)]
@@ -314,9 +335,20 @@ def proyectar(t, cfg, gws, ajuste_min=None):
     fut["hf_rival"] = (~fut["local"]).map(hf)
     fz = fuerza.reindex(fut["team"]).values
     fr = fuerza.reindex(fut["rival"]).values
+    # Cruces desiguales: la diferencia real entre equipos supera a la que predicen las fuerzas por xG
+    cal_f = cfg.get("calibracion", {})
+    gam = float(cal_f.get("exponente_fuerza", 1.0))
+    if gam != 1.0:
+        fz = fz ** gam
+        fr = fr ** gam
     fut["lam_favor"] = mu * fz[:, 0] * fr[:, 1] * fut["hf"]
     fut["lam_contra"] = mu * fr[:, 0] * fz[:, 1] * fut["hf_rival"]
-    fut["p_cs"] = np.exp(-fut["lam_contra"])
+    # Goles concedidos: el xG de la liga no es igual a sus goles. Para vallas invictas y goles en contra se usa
+    # la razón goles/xG de la temporada (encogida hacia 1) y, opcionalmente, ceros extra sobre Poisson.
+    fgc = factor_goles(t, cfg)
+    fut["lam_contra"] = fut["lam_contra"] * fgc
+    ceros = float(cal_f.get("ceros_extra", 0.0))
+    fut["p_cs"] = ceros + (1 - ceros) * np.exp(-fut["lam_contra"])
     fut["mult_ataque"] = fr[:, 1] * fut["hf"]          # cuánto facilita el rival marcar
     fut["mult_atajadas"] = fr[:, 0] * fut["hf_rival"]  # cuánto ataca el rival
 
@@ -343,8 +375,8 @@ def proyectar(t, cfg, gws, ajuste_min=None):
     f_asist = cal.get("factor_asistencias", {})
     # Para el desglose: el mismo partido contra un rival promedio y en cancha neutral
     fut["mult_ataque_n"] = 1.0
-    fut["lam_contra_n"] = mu * fz[:, 1]
-    fut["p_cs_n"] = np.exp(-fut["lam_contra_n"])
+    fut["lam_contra_n"] = mu * fz[:, 1] * fgc
+    fut["p_cs_n"] = ceros + (1 - ceros) * np.exp(-fut["lam_contra_n"])
 
     # Penales esperados por equipo y partido, para el lanzador designado (y el segundo si el primero no juega)
     pen_on = bool(cal.get("penales", False) and t.get("pen_tasa"))
