@@ -1,6 +1,9 @@
 name: Datos crudos para backtest
 on:
   workflow_dispatch:
+permissions:
+  contents: write
+
 jobs:
   descargar:
     runs-on: ubuntu-latest
@@ -20,8 +23,13 @@ jobs:
           json.dump(raw, open("crudos/raw.json", "w"))
           print("jornadas:", sorted(raw["live"]))
           PY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: crudos
-          path: crudos/raw.json
-          retention-days: 7
+      - name: Subir a la rama crudos
+        run: |
+          gzip -9 crudos/raw.json
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan crudos
+          git rm -rq --cached .
+          git add -f crudos/raw.json.gz
+          git commit -qm "Datos crudos $(date -u +%FT%TZ)"
+          git push -f origin crudos
